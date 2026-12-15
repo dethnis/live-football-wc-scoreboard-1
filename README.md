@@ -101,3 +101,13 @@
   tests deterministic.
 - Each update copies the history list, so a match with n score changes costs O(n²) copying in total.
   Fine for football's handful of goals per match.
+
+## Extra feature: score history
+
+Each match keeps the history of its score, stored in the match itself. `getScoreHistory(String homeTeam, String awayTeam)` returns it for a live match.
+
+- History starts at 0–0, and every score change appends one entry, corrections included (0–0, 1–0, 0–0 shows a disallowed goal); repeating the current score adds nothing.
+- Entries carry no timestamps. Order alone tells the story, and history stays a plain list of scores.
+- Finishing a match removes it together with its history. The scoreboard holds live matches only.
+
+Why: I added it because it fits nicely into the live scoreboard.

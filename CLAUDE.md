@@ -73,8 +73,9 @@ Quality beats speed and feature count. Every line must survive a team-mate's rev
 
 ## Documentation rules (strict)
 
-- **README.md** contains only three sections: **Assumptions**, **Reasoning** and **Trade-offs**.
-  The extra feature's explanation goes in there too. Update it whenever a decision is made or changed.
+- **README.md** contains only **Assumptions**, **Reasoning** and **Trade-offs**, plus, on the
+  score-history branch, an **Extra feature: score history** section written by the author.
+  Update it whenever a decision is made or changed.
   No build instructions, badges or other content.
 - **AI.md** contains only: a short summary of how AI was used, the **prompt history** (the user's
   prompts, verbatim, in order), other **contextual information** (tools, models, plugins and settings
