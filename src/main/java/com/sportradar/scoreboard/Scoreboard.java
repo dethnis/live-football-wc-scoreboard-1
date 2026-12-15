@@ -3,14 +3,17 @@ package com.sportradar.scoreboard;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * A live football World Cup scoreboard: starts matches and shows the summary of those in progress.
+ * A live football World Cup scoreboard: starts matches, updates their scores and shows the summary
+ * of those in progress.
  *
  * <p>Safe for concurrent use. Starting a match is serialised by a lock, so a team can never be in
- * two live matches. Reads take no lock at all, since live matches are immutable values. A summary
- * taken during concurrent changes may mix states.
+ * two live matches. Updates do not take that lock: the {@link ConcurrentHashMap} holding the live
+ * matches locks only the affected entry. Reads take no lock at all, since live matches are
+ * immutable values. A summary taken during concurrent changes may mix states.
  */
 public final class Scoreboard {
 
@@ -40,6 +43,27 @@ public final class Scoreboard {
     }
 
     /**
+     * Sets the score of a live match. The score is absolute, not added to the current one, so it
+     * may also be lowered to correct a mistake such as a disallowed goal.
+     *
+     * @param homeTeam  name of the home team, exactly as the match was started
+     * @param awayTeam  name of the away team, exactly as the match was started
+     * @param homeGoals the new goals of the home team
+     * @param awayGoals the new goals of the away team
+     * @throws IllegalArgumentException if either side has negative goals
+     * @throws NoSuchElementException   if no live match has this home and away team, including when
+     *                                  a name is {@code null} or blank
+     */
+    public void updateScore(String homeTeam, String awayTeam, int homeGoals, int awayGoals) {
+        Score score = new Score(homeGoals, awayGoals);
+        Match updated = liveMatches.computeIfPresent(
+                new Key(homeTeam, awayTeam), (key, match) -> match.withScore(score));
+        if (updated == null) {
+            throw noLiveMatch(homeTeam, awayTeam);
+        }
+    }
+
+    /**
      * Returns the matches in progress, ordered by total score, highest first. Matches with the same
      * total score are ordered by start, most recently started first.
      *
@@ -54,6 +78,10 @@ public final class Scoreboard {
         if (liveMatches.keySet().stream().anyMatch(key -> key.involves(team))) {
             throw new IllegalStateException(team + " is already playing in a live match");
         }
+    }
+
+    private static NoSuchElementException noLiveMatch(String homeTeam, String awayTeam) {
+        return new NoSuchElementException("No live match " + homeTeam + " - " + awayTeam);
     }
 
     private record Key(String homeTeam, String awayTeam) {
