@@ -11,7 +11,7 @@ import java.util.Objects;
  * @param awayTeam   name of the away team, never blank and different from the home team
  * @param score      the current score, never {@code null}
  * @param startOrder the order in which matches were started on the scoreboard, from 1; a higher value
- *                   means started later.
+ *                   means started later. Assigned by {@link Scoreboard} and used to break summary ties.
  */
 public record Match(String homeTeam, String awayTeam, Score score, long startOrder) {
 
