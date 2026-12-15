@@ -129,6 +129,51 @@ class ScoreboardTest {
     }
 
     @Test
+    void finishedMatchLeavesSummary() {
+        board.startMatch("Mexico", "Canada");
+
+        board.finishMatch("Mexico", "Canada");
+
+        assertThat(board.getSummary()).isEmpty();
+    }
+
+    @Test
+    void finishOfUnknownMatchFails() {
+        assertThatExceptionOfType(NoSuchElementException.class)
+                .isThrownBy(() -> board.finishMatch("Mexico", "Canada"))
+                .withMessageContaining("Mexico")
+                .withMessageContaining("Canada");
+    }
+
+    @Test
+    void finishWithNullTeamIsNotFound() {
+        assertThatExceptionOfType(NoSuchElementException.class)
+                .isThrownBy(() -> board.finishMatch(null, "Canada"));
+    }
+
+    @Test
+    void finishedTeamsCanPlayAgain() {
+        board.startMatch("Spain", "Brazil");
+        board.finishMatch("Spain", "Brazil");
+
+        board.startMatch("Spain", "Italy");
+
+        assertThat(board.getSummary()).containsExactly(new Match("Spain", "Italy", Score.ZERO, 2));
+    }
+
+    @Test
+    void restartedMatchSortsAsMostRecent() {
+        board.startMatch("Mexico", "Canada");
+        board.startMatch("Spain", "Brazil");
+        board.finishMatch("Mexico", "Canada");
+
+        board.startMatch("Mexico", "Canada");
+
+        assertThat(board.getSummary()).containsExactly(
+                new Match("Mexico", "Canada", Score.ZERO, 3), new Match("Spain", "Brazil", Score.ZERO, 2));
+    }
+
+    @Test
     void summaryMatchesTheBriefsExample() {
         startWithScore("Mexico", "Canada", 0, 5);
         startWithScore("Spain", "Brazil", 10, 2);

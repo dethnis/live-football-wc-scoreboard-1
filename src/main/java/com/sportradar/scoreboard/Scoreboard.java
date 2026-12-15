@@ -7,13 +7,14 @@ import java.util.NoSuchElementException;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * A live football World Cup scoreboard: starts matches, updates their scores and shows the summary
- * of those in progress.
+ * A live football World Cup scoreboard: starts matches, updates their scores, finishes them and
+ * shows the summary of those in progress.
  *
  * <p>Safe for concurrent use. Starting a match is serialised by a lock, so a team can never be in
- * two live matches. Updates do not take that lock: the {@link ConcurrentHashMap} holding the live
- * matches locks only the affected entry. Reads take no lock at all, since live matches are
- * immutable values. A summary taken during concurrent changes may mix states.
+ * two live matches. Updates and finishes do not take that lock: the {@link ConcurrentHashMap} holding
+ * the live matches locks only the affected entry. Reads take no lock at all, since live matches are
+ * immutable values. A summary taken during concurrent changes may mix states, for example showing a
+ * just-finished match next to a just-started one.
  */
 public final class Scoreboard {
 
@@ -59,6 +60,20 @@ public final class Scoreboard {
         Match updated = liveMatches.computeIfPresent(
                 new Key(homeTeam, awayTeam), (key, match) -> match.withScore(score));
         if (updated == null) {
+            throw noLiveMatch(homeTeam, awayTeam);
+        }
+    }
+
+    /**
+     * Finishes a live match, removing it from the scoreboard. Its teams may then start new matches.
+     *
+     * @param homeTeam name of the home team, exactly as the match was started
+     * @param awayTeam name of the away team, exactly as the match was started
+     * @throws NoSuchElementException if no live match has this home and away team, including when a
+     *                                name is {@code null} or blank
+     */
+    public void finishMatch(String homeTeam, String awayTeam) {
+        if (liveMatches.remove(new Key(homeTeam, awayTeam)) == null) {
             throw noLiveMatch(homeTeam, awayTeam);
         }
     }
