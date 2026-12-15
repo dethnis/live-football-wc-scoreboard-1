@@ -1,9 +1,12 @@
 package com.sportradar.scoreboard;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
- * A match between two teams and its current score. Immutable and thread-safe.
+ * A match between two teams, its current score and the scores it went through. Immutable and
+ * thread-safe.
  *
  * <p>Team names are compared exactly: case and whitespace matter.
  *
@@ -12,15 +15,18 @@ import java.util.Objects;
  * @param score      the current score, never {@code null}
  * @param startOrder the order in which matches were started on the scoreboard, from 1; a higher value
  *                   means started later. Assigned by {@link Scoreboard} and used to break summary ties.
+ * @param history    every score the match has had, oldest first, ending with the current score;
+ *                   unmodifiable
  */
-public record Match(String homeTeam, String awayTeam, Score score, long startOrder) {
+public record Match(String homeTeam, String awayTeam, Score score, long startOrder, List<Score> history) {
 
     /**
      * Creates a match.
      *
-     * @throws NullPointerException     if a team or the score is {@code null}
-     * @throws IllegalArgumentException if a team name is blank, both teams are the same or the start
-     *                                  order is not positive
+     * @throws NullPointerException     if a team, the score, the history or a score in it is
+     *                                  {@code null}
+     * @throws IllegalArgumentException if a team name is blank, both teams are the same, the start
+     *                                  order is not positive or the history does not end with the score
      */
     public Match {
         Objects.requireNonNull(homeTeam, "Home team must not be null");
@@ -37,10 +43,21 @@ public record Match(String homeTeam, String awayTeam, Score score, long startOrd
             throw new IllegalArgumentException(
                     "Start order must be positive, but was " + startOrder + " for " + homeTeam + " - " + awayTeam);
         }
+        history = List.copyOf(Objects.requireNonNull(history, "History must not be null"));
+        if (history.isEmpty() || !history.getLast().equals(score)) {
+            throw new IllegalArgumentException(
+                    "History must end with the score " + score + ", but was " + history
+                            + " for " + homeTeam + " - " + awayTeam);
+        }
     }
 
     Match withScore(Score newScore) {
-        return new Match(homeTeam, awayTeam, newScore, startOrder);
+        if (newScore.equals(score)) {
+            return this;
+        }
+        List<Score> newHistory = new ArrayList<>(history);
+        newHistory.add(newScore);
+        return new Match(homeTeam, awayTeam, newScore, startOrder, newHistory);
     }
 
     /**

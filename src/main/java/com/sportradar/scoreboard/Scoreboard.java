@@ -36,7 +36,7 @@ public final class Scoreboard {
      * @throws IllegalStateException    if either team is already in a live match
      */
     public synchronized void startMatch(String homeTeam, String awayTeam) {
-        Match match = new Match(homeTeam, awayTeam, Score.ZERO, startSequence + 1);
+        Match match = new Match(homeTeam, awayTeam, Score.ZERO, startSequence + 1, List.of(Score.ZERO));
         requireNotPlaying(homeTeam);
         requireNotPlaying(awayTeam);
         startSequence++;
@@ -76,6 +76,24 @@ public final class Scoreboard {
         if (liveMatches.remove(new Key(homeTeam, awayTeam)) == null) {
             throw noLiveMatch(homeTeam, awayTeam);
         }
+    }
+
+    /**
+     * Returns every score a live match has had, oldest first: 0 - 0, then one entry per score
+     * change. An update that repeats the current score is not recorded.
+     *
+     * @param homeTeam name of the home team, exactly as the match was started
+     * @param awayTeam name of the away team, exactly as the match was started
+     * @return an unmodifiable list of the match's scores, ending with the current one
+     * @throws NoSuchElementException if no live match has this home and away team, including when a
+     *                                name is {@code null} or blank
+     */
+    public List<Score> getScoreHistory(String homeTeam, String awayTeam) {
+        Match match = liveMatches.get(new Key(homeTeam, awayTeam));
+        if (match == null) {
+            throw noLiveMatch(homeTeam, awayTeam);
+        }
+        return match.history();
     }
 
     /**
