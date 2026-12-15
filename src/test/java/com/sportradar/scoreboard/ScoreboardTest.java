@@ -23,7 +23,8 @@ class ScoreboardTest {
     void startedMatchAppearsAtZero() {
         board.startMatch("Mexico", "Canada");
 
-        assertThat(board.getSummary()).containsExactly(new Match("Mexico", "Canada", Score.ZERO, 1));
+        assertThat(board.getSummary())
+                .containsExactly(new Match("Mexico", "Canada", Score.ZERO, 1, List.of(Score.ZERO)));
     }
 
     @Test
@@ -50,7 +51,8 @@ class ScoreboardTest {
 
         board.startMatch("Mexico", "Canada");
 
-        assertThat(board.getSummary()).contains(new Match("Mexico", "Canada", Score.ZERO, 2));
+        assertThat(board.getSummary())
+                .contains(new Match("Mexico", "Canada", Score.ZERO, 2, List.of(Score.ZERO)));
     }
 
     @Test
@@ -158,7 +160,8 @@ class ScoreboardTest {
 
         board.startMatch("Spain", "Italy");
 
-        assertThat(board.getSummary()).containsExactly(new Match("Spain", "Italy", Score.ZERO, 2));
+        assertThat(board.getSummary())
+                .containsExactly(new Match("Spain", "Italy", Score.ZERO, 2, List.of(Score.ZERO)));
     }
 
     @Test
@@ -170,7 +173,8 @@ class ScoreboardTest {
         board.startMatch("Mexico", "Canada");
 
         assertThat(board.getSummary()).containsExactly(
-                new Match("Mexico", "Canada", Score.ZERO, 3), new Match("Spain", "Brazil", Score.ZERO, 2));
+                new Match("Mexico", "Canada", Score.ZERO, 3, List.of(Score.ZERO)),
+                new Match("Spain", "Brazil", Score.ZERO, 2, List.of(Score.ZERO)));
     }
 
     @Test
@@ -195,7 +199,8 @@ class ScoreboardTest {
         List<Match> summary = board.getSummary();
 
         assertThatExceptionOfType(UnsupportedOperationException.class)
-                .isThrownBy(() -> summary.add(new Match("Spain", "Brazil", Score.ZERO, 2)));
+                .isThrownBy(() -> summary.add(
+                        new Match("Spain", "Brazil", Score.ZERO, 2, List.of(Score.ZERO))));
     }
 
     @Test

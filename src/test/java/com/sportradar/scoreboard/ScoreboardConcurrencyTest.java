@@ -8,6 +8,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -17,6 +19,9 @@ class ScoreboardConcurrencyTest {
 
     private static final int WRITER_ROUNDS = 3_000;
     private static final int MIN_SNAPSHOTS_DURING_WRITES = 100;
+    private static final int WRITERS = 8;
+    private static final int UPDATES_PER_WRITER = 500;
+    private static final int GOALS_PER_WRITER_BAND = 1_000;
 
     private final Scoreboard board = new Scoreboard();
 
@@ -77,6 +82,36 @@ class ScoreboardConcurrencyTest {
         assertThat(board.getSummary()).singleElement().extracting(Match::homeTeam).isEqualTo("Spain");
     }
 
+    @Test
+    @Timeout(5)
+    void concurrentUpdatesToOneMatchLoseNoHistory() throws Exception {
+        board.startMatch("Mexico", "Canada");
+        CountDownLatch go = new CountDownLatch(1);
+
+        // Platform threads, one per writer, so the updates really run in parallel and contend.
+        try (var executor = Executors.newFixedThreadPool(WRITERS)) {
+            List<Future<Void>> writers = IntStream.range(0, WRITERS)
+                    .mapToObj(writer -> executor.submit(() -> updateOnSignal(go, writer)))
+                    .toList();
+            go.countDown();
+            for (Future<Void> writer : writers) {
+                writer.get(4, TimeUnit.SECONDS);
+            }
+        }
+
+        List<Score> expected = Stream.concat(Stream.of(Score.ZERO), IntStream.range(0, WRITERS).boxed()
+                .flatMap(writer -> updatesOf(writer).stream()))
+                .toList();
+        List<Score> history = board.getScoreHistory("Mexico", "Canada");
+        assertThat(history)
+                .hasSize(WRITERS * UPDATES_PER_WRITER + 1)
+                .containsExactlyInAnyOrderElementsOf(expected);
+        // Each writer applies its updates one after another, so they must keep that order in the history.
+        IntStream.range(0, WRITERS).forEach(writer -> assertThat(history)
+                .filteredOn(score -> !score.equals(Score.ZERO) && writerOf(score) == writer)
+                .containsExactlyElementsOf(updatesOf(writer)));
+    }
+
     private static void assertIsConsistent(List<Match> summary) {
         assertThat(summary).extracting(Match::toString).contains("Spain 0 - Brazil 0");
         // The writer always sets equal goals, so unequal ones would show a torn update.
@@ -108,5 +143,27 @@ class ScoreboardConcurrencyTest {
         go.await();
         board.startMatch(homeTeam, awayTeam);
         return null;
+    }
+
+    private Void updateOnSignal(CountDownLatch go, int writer) throws InterruptedException {
+        go.await();
+        for (int update = 1; update <= UPDATES_PER_WRITER; update++) {
+            Score score = scoreOf(writer, update);
+            board.updateScore("Mexico", "Canada", score.homeGoals(), score.awayGoals());
+        }
+        return null;
+    }
+
+    private static List<Score> updatesOf(int writer) {
+        return IntStream.rangeClosed(1, UPDATES_PER_WRITER).mapToObj(update -> scoreOf(writer, update)).toList();
+    }
+
+    /** A score no other writer or update sets, so no update is skipped as a repeat. */
+    private static Score scoreOf(int writer, int update) {
+        return new Score(writer * GOALS_PER_WRITER_BAND + update, 0);
+    }
+
+    private static int writerOf(Score score) {
+        return score.homeGoals() / GOALS_PER_WRITER_BAND;
     }
 }
